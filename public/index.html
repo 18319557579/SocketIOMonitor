@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Socket.IO Monitor</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Socket.IO Monitor</h1>
+      <div class="meta" id="connectionMeta">Not connected</div>
+    </div>
+    <div class="status-strip">
+      <span class="status-pill" id="statusPill">Disconnected</span>
+      <span class="metric"><strong id="incomingCount">0</strong> in</span>
+      <span class="metric"><strong id="outgoingCount">0</strong> out</span>
+      <span class="metric"><strong id="broadcastCount">0</strong> broadcasts</span>
+      <span class="metric"><strong id="heartbeatCount">0</strong> heartbeats</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel config-panel">
+      <div class="panel-head">
+        <h2>Socket Connection</h2>
+        <div class="button-row compact">
+          <button id="connectBtn" class="primary">Connect Socket</button>
+          <button id="disconnectBtn">Disconnect</button>
+        </div>
+      </div>
+
+      <form id="configForm" class="field-grid">
+        <label>
+          <span>Base URL</span>
+          <input id="baseUrl" name="baseUrl" placeholder="wss://example.com" autocomplete="off">
+        </label>
+        <label>
+          <span>Namespace</span>
+          <input id="namespace" name="namespace" placeholder="/your-namespace">
+        </label>
+        <label>
+          <span>Path</span>
+          <input id="path" name="path" placeholder="/socket.io">
+        </label>
+        <label>
+          <span>UID</span>
+          <input id="uid" name="uid" inputmode="numeric">
+        </label>
+        <label>
+          <span>Token</span>
+          <input id="token" name="token" type="password" autocomplete="off">
+        </label>
+        <label>
+          <span>Version</span>
+          <input id="version" name="version">
+        </label>
+        <label>
+          <span>Platform</span>
+          <input id="platform" name="platform">
+        </label>
+        <label class="checkbox-line">
+          <input id="logRawEvents" name="logRawEvents" type="checkbox">
+          <span>Raw events</span>
+        </label>
+      </form>
+    </section>
+
+    <section class="panel room-panel">
+      <div class="panel-head">
+        <h2>Room Session</h2>
+        <div class="button-row compact">
+          <button id="joinBtn" class="primary">Join Room</button>
+          <button id="heartbeatBtn">Heartbeat</button>
+          <button id="leaveBtn">Leave</button>
+        </div>
+      </div>
+
+      <form id="roomForm" class="field-grid">
+        <label>
+          <span>Room UID</span>
+          <input id="roomUid" name="roomUid" inputmode="numeric">
+        </label>
+        <label>
+          <span>Reconnection</span>
+          <select id="reconnection" name="reconnection">
+            <option value="0">0</option>
+            <option value="1">1</option>
+          </select>
+        </label>
+        <label>
+          <span>Heartbeat ms</span>
+          <input id="heartbeatIntervalMs" name="heartbeatIntervalMs" inputmode="numeric">
+        </label>
+      </form>
+      <div class="panel-note" id="roomMeta">No room joined</div>
+    </section>
+
+    <section class="panel message-panel">
+      <div class="panel-head">
+        <h2>Message Sender</h2>
+      </div>
+
+      <form id="senderForm" class="field-grid sender-grid">
+        <label>
+          <span>Nick</span>
+          <input id="nick" name="nick">
+        </label>
+        <label>
+          <span>Avatar</span>
+          <input id="avatar" name="avatar">
+        </label>
+      </form>
+
+      <div class="send-line">
+        <input id="textMessage" placeholder="Room text">
+        <label class="checkbox-line inline">
+          <input id="danmu" type="checkbox">
+          <span>Danmu</span>
+        </label>
+        <button id="sendTextBtn" class="primary">Send Text</button>
+      </div>
+
+      <div class="raw-grid">
+        <label>
+          <span>Raw Event</span>
+          <input id="rawEvent" placeholder="sendRoomBroadcast">
+        </label>
+        <label>
+          <span>Raw Payload</span>
+          <textarea id="rawPayload" spellcheck="false"></textarea>
+        </label>
+        <button id="sendRawBtn">Send Raw</button>
+      </div>
+    </section>
+
+    <section class="panel monitor-panel">
+      <div class="panel-head">
+        <h2>Monitor</h2>
+        <div class="button-row compact">
+          <select id="logFilter">
+            <option value="all">All</option>
+            <option value="incoming">Incoming</option>
+            <option value="outgoing">Outgoing</option>
+            <option value="system">System</option>
+            <option value="error">Errors</option>
+          </select>
+          <button id="clearBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="events">Events</button>
+        <button class="tab" data-tab="messages">Messages</button>
+        <button class="tab" data-tab="state">State</button>
+      </div>
+
+      <div id="eventsTab" class="tab-panel active">
+        <div id="eventList" class="event-list"></div>
+      </div>
+      <div id="messagesTab" class="tab-panel">
+        <div id="messageList" class="message-list"></div>
+      </div>
+      <div id="stateTab" class="tab-panel">
+        <pre id="stateDump" class="state-dump"></pre>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

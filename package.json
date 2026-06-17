@@ -1,0 +1,19 @@
+{
+  "name": "socket-io-monitor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generic web monitor and CLI for Socket.IO room-style connections.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/socket-io-cli.js",
+    "ui": "node src/socket-io-monitor-ui.js",
+    "check": "node --check src/socket-io-cli.js && node --check src/socket-io-monitor-ui.js && node --check public/app.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "socket.io-client": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
