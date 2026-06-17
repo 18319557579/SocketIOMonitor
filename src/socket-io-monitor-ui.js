@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
 
@@ -19,6 +19,7 @@ const EVENTS = {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(__dirname, "..", "public");
+const publicRoot = normalize(`${publicDir}${sep}`);
 const env = process.env;
 const port = numberFromEnv("UI_PORT", 8787);
 const maxItems = 600;
@@ -458,7 +459,7 @@ async function serveStatic(req, res, pathname) {
   relativePath = decodeURIComponent(relativePath);
   const filePath = normalize(join(publicDir, relativePath));
 
-  if (!filePath.startsWith(publicDir)) {
+  if (!filePath.startsWith(publicRoot)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
@@ -563,29 +564,25 @@ function updateRoomOptions(input) {
 
 function mergeConfig(base, input) {
   return {
-    baseUrl: stringValue(input.baseUrl, base.baseUrl),
-    namespace: stringValue(input.namespace, base.namespace || ""),
-    path: stringValue(input.path, base.path || "/socket.io"),
+    baseUrl: stringInputValue(input, "baseUrl", base.baseUrl),
+    namespace: stringInputValue(input, "namespace", base.namespace || ""),
+    path: stringInputValue(input, "path", base.path || "/socket.io"),
     uid: numberValue(input.uid, base.uid),
-    token: stringValue(input.token, base.token),
+    token: stringInputValue(input, "token", base.token),
     roomUid: numberValue(input.roomUid, base.roomUid),
-    version: stringValue(input.version, base.version || "1.3.4"),
-    platform: stringValue(input.platform, base.platform || "android"),
-    reconnection: stringValue(input.reconnection, base.reconnection || "0"),
-    nick: stringValue(input.nick, base.nick || "Socket Tester"),
-    avatar: stringValue(input.avatar, base.avatar || ""),
+    version: stringInputValue(input, "version", base.version || "1.3.4"),
+    platform: stringInputValue(input, "platform", base.platform || "android"),
+    reconnection: stringInputValue(input, "reconnection", base.reconnection || "0"),
+    nick: stringInputValue(input, "nick", base.nick || "Socket Tester"),
+    avatar: stringInputValue(input, "avatar", base.avatar || ""),
     heartbeatIntervalMs: numberValue(input.heartbeatIntervalMs, base.heartbeatIntervalMs || 60000),
-    sendOnConnect: stringValue(input.sendOnConnect, base.sendOnConnect || ""),
+    sendOnConnect: stringInputValue(input, "sendOnConnect", base.sendOnConnect || ""),
     logRawEvents: Boolean(input.logRawEvents)
   };
 }
 
 function sanitizeConfig(config) {
-  return {
-    ...config,
-    token: "",
-    hasToken: Boolean(config.token)
-  };
+  return { ...config };
 }
 
 function validateConfig(config) {
@@ -659,6 +656,15 @@ function stringValue(value, fallback) {
   if (value == null) return fallback;
   const string = String(value);
   return string === "" ? fallback : string;
+}
+
+function stringInputValue(input, key, fallback) {
+  if (!hasOwn(input, key) || input[key] == null) return fallback;
+  return String(input[key]);
+}
+
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
 }
 
 function boolFromEnv(name, fallback) {
