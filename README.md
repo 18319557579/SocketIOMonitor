@@ -33,7 +33,7 @@ Keep real `TOKEN` values private. The `.env` file is ignored by git.
 
 ## Run The Web Monitor
 
-Recommended: double-click `start-ui.bat`.
+Recommended: double-click `start-ui.vbs`.
 
 The script starts the local monitor service and opens:
 
@@ -41,14 +41,18 @@ The script starts the local monitor service and opens:
 http://localhost:8787
 ```
 
-If dependencies are missing, it runs `npm install` first. Keep the command window open while using the monitor; close it or press `Ctrl+C` to stop the service.
-If port `8787` is already running, the script opens the existing monitor page instead of starting another copy.
+If dependencies are missing, it runs `npm install` first. The service runs in the background with no persistent command window. Use the `Stop Monitor` button in the web page when you want to stop the local service.
+If port `8787` is already running with this monitor, the script opens the existing monitor page instead of starting another copy. If another app is using that port, the launcher shows a warning and writes details to `ui-server.log` and `ui-server.err.log`.
+
+`start-ui.bat` is kept as a compatibility shortcut. It starts `start-ui.vbs` and exits.
 
 Manual startup is still available for troubleshooting:
 
 ```powershell
 npm run ui
 ```
+
+Manual startup keeps a visible console window so you can watch live logs. Close that window or press `Ctrl+C` to stop the service.
 
 The page separates the workflow into `Socket Connection`, `Room Session`, and `Message Sender`:
 

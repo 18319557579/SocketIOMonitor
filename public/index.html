@@ -9,9 +9,15 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
+    <div class="topbar-main">
       <h1>Socket.IO Monitor</h1>
       <div class="meta" id="connectionMeta">Not connected</div>
+      <div class="service-status-group" aria-label="Local service status">
+        <span class="service-label">Local Service</span>
+        <span class="status-pill service-pill" id="servicePill">Service Starting</span>
+        <span class="service-meta" id="serviceMeta">pid -</span>
+        <button id="stopMonitorBtn" type="button" class="danger">Stop Monitor</button>
+      </div>
     </div>
     <div class="status-strip">
       <span class="status-pill" id="statusPill">Disconnected</span>
@@ -147,7 +153,7 @@
     <section class="panel monitor-panel">
       <div class="panel-head">
         <h2>Monitor</h2>
-        <div class="button-row compact">
+        <div class="button-row compact monitor-actions">
           <select id="logFilter">
             <option value="all">All</option>
             <option value="incoming">Incoming</option>

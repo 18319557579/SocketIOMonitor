@@ -23,15 +23,27 @@ const publicRoot = normalize(`${publicDir}${sep}`);
 const env = process.env;
 const port = numberFromEnv("UI_PORT", 8787);
 const maxItems = 600;
+const serviceStartedAt = new Date();
 
 let currentConfig = configFromEnv();
 let socket = null;
 let heartbeatTimer = null;
 let socketUrl = "";
 let roomJoinRequested = false;
+let shutdownStarted = false;
 let logs = [];
 let messages = [];
 let clients = new Set();
+
+const service = {
+  name: "Socket.IO Monitor",
+  running: true,
+  stopping: false,
+  startedAt: serviceStartedAt.toISOString(),
+  pid: process.pid,
+  port,
+  url: `http://localhost:${port}`
+};
 
 const status = {
   connected: false,
@@ -78,8 +90,8 @@ server.listen(port, () => {
   console.log(`Socket.IO Monitor: http://localhost:${port}`);
 });
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => beginShutdown("SIGINT"));
+process.on("SIGTERM", () => beginShutdown("SIGTERM"));
 
 async function handleApi(req, res, path) {
   if (req.method === "GET" && path === "/api/state") {
@@ -128,6 +140,10 @@ async function handleApi(req, res, path) {
       logs = [];
       messages = [];
       broadcast("state", getState());
+      writeJson(res, 200, { ok: true, state: getState() });
+      break;
+    case "/api/shutdown":
+      beginShutdown("local UI");
       writeJson(res, 200, { ok: true, state: getState() });
       break;
     default:
@@ -506,10 +522,18 @@ function writeJson(res, statusCode, body) {
 
 function getState() {
   return {
+    service: getServiceState(),
     status,
     config: sanitizeConfig(currentConfig),
     logs,
     messages
+  };
+}
+
+function getServiceState() {
+  return {
+    ...service,
+    uptimeMs: Date.now() - serviceStartedAt.getTime()
   };
 }
 
@@ -696,9 +720,24 @@ function createId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function beginShutdown(source = "signal") {
+  if (shutdownStarted) return;
+
+  shutdownStarted = true;
+  service.running = false;
+  service.stopping = true;
+  addLog("system", "Server shutting down", { source });
+  broadcast("state", getState());
+  setTimeout(shutdown, 75).unref();
+}
+
 function shutdown() {
-  addLog("system", "Server shutting down");
-  disconnect({ sendLeave: true, quiet: true });
+  try {
+    disconnect({ sendLeave: true, quiet: true });
+  } catch (error) {
+    addLog("error", "Shutdown disconnect failed", { message: error.message });
+  }
+
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 500).unref();
 }

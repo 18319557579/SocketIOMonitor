@@ -1,5 +1,7 @@
 const elements = {
   statusPill: document.querySelector("#statusPill"),
+  servicePill: document.querySelector("#servicePill"),
+  serviceMeta: document.querySelector("#serviceMeta"),
   connectionMeta: document.querySelector("#connectionMeta"),
   incomingCount: document.querySelector("#incomingCount"),
   outgoingCount: document.querySelector("#outgoingCount"),
@@ -11,6 +13,7 @@ const elements = {
   roomMeta: document.querySelector("#roomMeta"),
   connectBtn: document.querySelector("#connectBtn"),
   disconnectBtn: document.querySelector("#disconnectBtn"),
+  stopMonitorBtn: document.querySelector("#stopMonitorBtn"),
   exportConfigBtn: document.querySelector("#exportConfigBtn"),
   importConfigBtn: document.querySelector("#importConfigBtn"),
   importConfigFile: document.querySelector("#importConfigFile"),
@@ -51,6 +54,7 @@ const CONFIG_EXPORT_FIELDS = [
 ];
 
 let appState = {
+  service: null,
   status: null,
   config: null,
   logs: [],
@@ -59,6 +63,7 @@ let appState = {
 
 let activeTab = "events";
 let toastTimer = null;
+let monitorStopping = false;
 
 init();
 
@@ -71,6 +76,7 @@ async function init() {
 function bindEvents() {
   elements.connectBtn.addEventListener("click", () => postAction("/api/connect", collectConfig()));
   elements.disconnectBtn.addEventListener("click", () => postAction("/api/disconnect"));
+  elements.stopMonitorBtn.addEventListener("click", stopMonitor);
   elements.exportConfigBtn.addEventListener("click", exportConfig);
   elements.importConfigBtn.addEventListener("click", () => elements.importConfigFile.click());
   elements.importConfigFile.addEventListener("change", importConfig);
@@ -129,6 +135,12 @@ function connectEventStream() {
     handleServerEvent(message.type, message.payload);
   });
   source.onerror = () => {
+    if (monitorStopping || appState.service?.stopping) {
+      source.close();
+      showToast("Monitor stopped. You can close this page.");
+      return;
+    }
+
     showToast("Monitor stream reconnecting...");
   };
 }
@@ -164,8 +176,32 @@ async function postAction(path, body = {}) {
     }
     return true;
   } catch (error) {
+    if (path === "/api/shutdown" && monitorStopping) {
+      showToast("Monitor stopped. You can close this page.");
+      return true;
+    }
+
     showToast(error.message);
     return false;
+  }
+}
+
+async function stopMonitor() {
+  monitorStopping = true;
+  appState = {
+    ...appState,
+    service: {
+      ...(appState.service || {}),
+      running: false,
+      stopping: true
+    }
+  };
+  render();
+  showToast("Monitor stopping. You can close this page.");
+
+  const ok = await postAction("/api/shutdown");
+  if (ok) {
+    showToast("Monitor stopping. You can close this page.");
   }
 }
 
@@ -383,12 +419,45 @@ function fillConfig(config) {
 }
 
 function render() {
+  renderServiceStatus();
   renderStatus();
   renderActions();
   renderEvents();
   renderMessages();
   renderState();
   renderTabs();
+}
+
+function renderServiceStatus() {
+  const service = appState.service || {};
+  const stopping = Boolean(service.stopping);
+  const running = service.running !== false && !stopping;
+
+  elements.servicePill.className = "status-pill service-pill";
+  if (stopping) {
+    elements.servicePill.textContent = "Service Stopping";
+    elements.servicePill.classList.add("service-stopping");
+  } else if (running) {
+    elements.servicePill.textContent = "Service Running";
+    elements.servicePill.classList.add("service-running");
+  } else {
+    elements.servicePill.textContent = "Service Stopped";
+    elements.servicePill.classList.add("error");
+  }
+
+  if (stopping) {
+    elements.serviceMeta.textContent = "Stopping | You can close this page.";
+  } else {
+    elements.serviceMeta.textContent = [
+      service.pid ? `pid=${service.pid}` : "",
+      service.port ? `port=${service.port}` : "",
+      service.startedAt ? `up=${formatDuration(service.uptimeMs)}` : "",
+      service.startedAt ? `started=${formatDateTime(service.startedAt)}` : "",
+      service.url || ""
+    ].filter(Boolean).join(" | ") || "Service status unavailable";
+  }
+
+  elements.stopMonitorBtn.disabled = stopping || service.running === false;
 }
 
 function renderStatus() {
@@ -442,17 +511,19 @@ function renderRoomMeta(status) {
 
 function renderActions() {
   const status = appState.status || {};
+  const serviceStopping = Boolean(appState.service?.stopping);
   const connected = Boolean(status.connected);
   const connecting = Boolean(status.connecting);
   const joined = Boolean(status.joined);
 
-  elements.connectBtn.disabled = connecting;
-  elements.disconnectBtn.disabled = !connected && !connecting;
-  elements.joinBtn.disabled = !connected;
-  elements.leaveBtn.disabled = !joined;
-  elements.heartbeatBtn.disabled = !joined;
-  elements.sendTextBtn.disabled = !joined;
-  elements.sendRawBtn.disabled = !connected;
+  elements.connectBtn.disabled = serviceStopping || connecting;
+  elements.disconnectBtn.disabled = serviceStopping || (!connected && !connecting);
+  elements.joinBtn.disabled = serviceStopping || !connected;
+  elements.leaveBtn.disabled = serviceStopping || !joined;
+  elements.heartbeatBtn.disabled = serviceStopping || !joined;
+  elements.sendTextBtn.disabled = serviceStopping || !joined;
+  elements.sendRawBtn.disabled = serviceStopping || !connected;
+  elements.clearBtn.disabled = serviceStopping;
 }
 
 function renderEvents() {
@@ -546,6 +617,25 @@ function formatTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleTimeString([], { hour12: false });
+}
+
+function formatDateTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], { hour12: false })}`;
+}
+
+function formatDuration(value) {
+  const ms = Number(value) || 0;
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours) return `${hours}h ${minutes}m`;
+  if (minutes) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
 }
 
 function escapeHtml(value) {

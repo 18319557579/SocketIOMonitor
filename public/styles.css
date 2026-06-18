@@ -69,6 +69,16 @@ button.primary:hover:not(:disabled) {
   background: var(--accent-dark);
 }
 
+button.danger {
+  border-color: rgba(180, 35, 24, 0.32);
+  color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: #fff4f2;
+}
+
 input,
 select,
 textarea {
@@ -109,6 +119,10 @@ textarea:focus {
   backdrop-filter: blur(10px);
 }
 
+.topbar-main {
+  min-width: 0;
+}
+
 h1,
 h2 {
   margin: 0;
@@ -137,6 +151,11 @@ h2 {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.status-strip {
+  min-width: 0;
+  justify-content: flex-end;
 }
 
 .button-row.compact button,
@@ -174,6 +193,49 @@ h2 {
   border-color: rgba(180, 35, 24, 0.28);
   color: var(--danger);
   background: #fff4f2;
+}
+
+.status-pill.service-running {
+  border-color: rgba(31, 122, 63, 0.28);
+  color: var(--ok);
+  background: #f1fbf4;
+}
+
+.status-pill.service-stopping {
+  border-color: rgba(160, 95, 0, 0.28);
+  color: var(--warn);
+  background: #fff8eb;
+}
+
+.service-status-group {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: nowrap;
+  width: max-content;
+  min-width: 0;
+  max-width: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-soft);
+  padding: 6px 8px;
+  margin-top: 10px;
+  white-space: nowrap;
+}
+
+.service-label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.service-meta {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .metric strong {
@@ -230,6 +292,21 @@ h2 {
   min-height: calc(100vh - 112px);
   display: flex;
   flex-direction: column;
+}
+
+.monitor-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.monitor-actions select {
+  width: auto;
+  min-width: 118px;
+}
+
+.monitor-actions button {
+  flex: 0 0 auto;
 }
 
 .panel-head {
@@ -469,6 +546,15 @@ label span {
   .topbar {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .status-strip {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .topbar-main {
+    width: 100%;
   }
 
   .layout {
