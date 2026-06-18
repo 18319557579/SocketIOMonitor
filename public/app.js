@@ -11,12 +11,9 @@ const elements = {
   roomMeta: document.querySelector("#roomMeta"),
   connectBtn: document.querySelector("#connectBtn"),
   disconnectBtn: document.querySelector("#disconnectBtn"),
-  saveDefaultsBtn: document.querySelector("#saveDefaultsBtn"),
-  applyDefaultsBtn: document.querySelector("#applyDefaultsBtn"),
-  exportDefaultsBtn: document.querySelector("#exportDefaultsBtn"),
-  importDefaultsBtn: document.querySelector("#importDefaultsBtn"),
-  importDefaultsFile: document.querySelector("#importDefaultsFile"),
-  clearDefaultsBtn: document.querySelector("#clearDefaultsBtn"),
+  exportConfigBtn: document.querySelector("#exportConfigBtn"),
+  importConfigBtn: document.querySelector("#importConfigBtn"),
+  importConfigFile: document.querySelector("#importConfigFile"),
   joinBtn: document.querySelector("#joinBtn"),
   leaveBtn: document.querySelector("#leaveBtn"),
   heartbeatBtn: document.querySelector("#heartbeatBtn"),
@@ -31,12 +28,10 @@ const elements = {
   eventList: document.querySelector("#eventList"),
   messageList: document.querySelector("#messageList"),
   stateDump: document.querySelector("#stateDump"),
-  defaultsMeta: document.querySelector("#defaultsMeta"),
   toast: document.querySelector("#toast")
 };
 
-const DEFAULTS_STORAGE_KEY = "socket-io-monitor.defaults.v1";
-const DEFAULT_FIELDS = [
+const CONFIG_EXPORT_FIELDS = [
   { key: "baseUrl", control: () => elements.configForm.baseUrl },
   { key: "namespace", control: () => elements.configForm.namespace },
   { key: "path", control: () => elements.configForm.path },
@@ -76,12 +71,9 @@ async function init() {
 function bindEvents() {
   elements.connectBtn.addEventListener("click", () => postAction("/api/connect", collectConfig()));
   elements.disconnectBtn.addEventListener("click", () => postAction("/api/disconnect"));
-  elements.saveDefaultsBtn.addEventListener("click", saveBrowserDefaults);
-  elements.applyDefaultsBtn.addEventListener("click", () => applySavedDefaults({ userTriggered: true }));
-  elements.exportDefaultsBtn.addEventListener("click", exportBrowserDefaults);
-  elements.importDefaultsBtn.addEventListener("click", () => elements.importDefaultsFile.click());
-  elements.importDefaultsFile.addEventListener("change", importBrowserDefaults);
-  elements.clearDefaultsBtn.addEventListener("click", clearBrowserDefaults);
+  elements.exportConfigBtn.addEventListener("click", exportConfig);
+  elements.importConfigBtn.addEventListener("click", () => elements.importConfigFile.click());
+  elements.importConfigFile.addEventListener("change", importConfig);
   elements.joinBtn.addEventListener("click", () => postAction("/api/join", collectRoomOptions()));
   elements.leaveBtn.addEventListener("click", () => postAction("/api/leave"));
   elements.heartbeatBtn.addEventListener("click", () => postAction("/api/heartbeat"));
@@ -127,7 +119,6 @@ async function refreshState() {
   if (!data.ok) throw new Error(data.error || "Failed to load state");
   appState = data.state;
   fillConfig(appState.config);
-  applySavedDefaults();
   render();
 }
 
@@ -209,52 +200,25 @@ function collectSenderOptions() {
   };
 }
 
-function saveBrowserDefaults() {
-  const values = collectBrowserDefaultValues();
-  const defaults = createBrowserDefaults(values);
+function exportConfig() {
+  const config = createConfigExport(collectConfigExportValues());
 
   try {
-    localStorage.setItem(DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
-    updateDefaultsMeta(defaults);
-    showToast("Browser defaults saved locally.");
-  } catch (error) {
-    showToast(`Could not save defaults: ${error.message}`);
-  }
-}
-
-function clearBrowserDefaults() {
-  const defaults = createBrowserDefaults(collectEmptyBrowserDefaultValues(), { cleared: true });
-
-  try {
-    localStorage.setItem(DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
-    updateDefaultsMeta(defaults);
-    showToast("Browser defaults cleared. Use Apply Defaults to clear the form.");
-  } catch (error) {
-    showToast(`Could not clear defaults: ${error.message}`);
-  }
-}
-
-function exportBrowserDefaults() {
-  const defaults = createBrowserDefaults(collectBrowserDefaultValues());
-
-  try {
-    downloadJson(defaults, createDefaultsExportFilename(defaults));
-    showToast("Default config exported from current form.");
+    downloadJson(config, createConfigExportFilename(config));
+    showToast("Config exported from current form.");
   } catch (error) {
     showToast(`Could not export config: ${error.message}`);
   }
 }
 
-async function importBrowserDefaults(event) {
+async function importConfig(event) {
   const file = event.target.files?.[0];
   if (!file) return;
 
   try {
-    const defaults = parseBrowserDefaultsImport(await file.text());
-    localStorage.setItem(DEFAULTS_STORAGE_KEY, JSON.stringify(defaults));
-    applyBrowserDefaultValues(defaults.values);
-    updateDefaultsMeta(defaults);
-    showToast("Default config imported and applied.");
+    const config = parseConfigImport(await file.text());
+    applyConfigExportValues(config.values);
+    showToast("Config imported and applied.");
   } catch (error) {
     showToast(`Could not import config: ${error.message}`);
   } finally {
@@ -262,16 +226,15 @@ async function importBrowserDefaults(event) {
   }
 }
 
-function createBrowserDefaults(values, options = {}) {
+function createConfigExport(values) {
   return {
     version: 1,
-    savedAt: new Date().toISOString(),
-    cleared: Boolean(options.cleared),
-    values: normalizeBrowserDefaultValues(values)
+    exportedAt: new Date().toISOString(),
+    config: normalizeConfigExportValues(values)
   };
 }
 
-function parseBrowserDefaultsImport(text) {
+function parseConfigImport(text) {
   let parsed = null;
 
   try {
@@ -284,14 +247,34 @@ function parseBrowserDefaultsImport(text) {
     throw new Error("Config file must contain an object.");
   }
 
-  const defaultsSource = parsed.defaults && typeof parsed.defaults === "object" ? parsed.defaults : parsed;
-  const values = defaultsSource.values && typeof defaultsSource.values === "object" ? defaultsSource.values : defaultsSource;
+  const values = extractConfigValues(parsed);
 
-  if (!values || Array.isArray(values)) {
-    throw new Error("Config file does not contain default values.");
+  if (!values) {
+    throw new Error("Config file does not contain supported config values.");
   }
 
-  return createBrowserDefaults(values, { cleared: Boolean(defaultsSource.cleared) });
+  return {
+    version: Number(parsed.version) || 1,
+    values: collectKnownConfigValues(values)
+  };
+}
+
+function extractConfigValues(source) {
+  const candidates = [
+    source.config,
+    source.values,
+    source.defaults?.config,
+    source.defaults?.values,
+    source.defaults,
+    source
+  ];
+
+  return candidates.find((candidate) => (
+    candidate
+    && typeof candidate === "object"
+    && !Array.isArray(candidate)
+    && CONFIG_EXPORT_FIELDS.some((field) => hasOwn(candidate, field.key))
+  ));
 }
 
 function downloadJson(data, filename) {
@@ -306,45 +289,22 @@ function downloadJson(data, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function createDefaultsExportFilename(defaults) {
-  const stamp = (defaults.savedAt || new Date().toISOString())
+function createConfigExportFilename(config) {
+  const stamp = (config.exportedAt || new Date().toISOString())
     .replaceAll(":", "-")
     .replaceAll(".", "-");
   return `socket-io-monitor-config-${stamp}.json`;
 }
 
-function collectBrowserDefaultValues() {
+function collectConfigExportValues() {
   const values = {};
-  DEFAULT_FIELDS.forEach((field) => {
-    values[field.key] = readDefaultFieldValue(field);
+  CONFIG_EXPORT_FIELDS.forEach((field) => {
+    values[field.key] = readConfigFieldValue(field);
   });
   return values;
 }
 
-function collectEmptyBrowserDefaultValues() {
-  const values = {};
-  DEFAULT_FIELDS.forEach((field) => {
-    values[field.key] = getEmptyDefaultValue(field);
-  });
-  return values;
-}
-
-function applySavedDefaults({ userTriggered = false } = {}) {
-  const defaults = readBrowserDefaults();
-
-  if (!defaults) {
-    updateDefaultsMeta(null);
-    if (userTriggered) showToast("No browser defaults saved.");
-    return false;
-  }
-
-  applyBrowserDefaultValues(defaults.values || {});
-  updateDefaultsMeta(defaults);
-  if (userTriggered) showToast("Browser defaults applied.");
-  return true;
-}
-
-function readDefaultFieldValue(field) {
+function readConfigFieldValue(field) {
   const control = field.control();
   if (field.type === "checkbox") return Boolean(control.checked);
 
@@ -352,82 +312,48 @@ function readDefaultFieldValue(field) {
   return field.preserveWhitespace ? value : value.trim();
 }
 
-function applyBrowserDefaultValues(values) {
-  const normalizedValues = normalizeBrowserDefaultValues(values);
-  DEFAULT_FIELDS.forEach((field) => {
-    const value = normalizedValues[field.key];
-    writeDefaultFieldValue(field, value);
+function applyConfigExportValues(values) {
+  CONFIG_EXPORT_FIELDS.forEach((field) => {
+    if (hasOwn(values, field.key)) {
+      writeConfigFieldValue(field, values[field.key]);
+    }
   });
 }
 
-function writeDefaultFieldValue(field, value) {
+function writeConfigFieldValue(field, value) {
   const control = field.control();
   if (field.type === "checkbox") {
-    control.checked = normalizeDefaultBoolean(value);
+    control.checked = normalizeConfigBoolean(value);
     return;
   }
 
   control.value = value == null ? "" : String(value);
 }
 
-function normalizeDefaultBoolean(value) {
+function normalizeConfigBoolean(value) {
   return value === true || value === 1 || value === "1" || value === "true";
 }
 
-function getEmptyDefaultValue(field) {
+function getEmptyConfigValue(field) {
   return hasOwn(field, "emptyValue") ? field.emptyValue : "";
 }
 
-function normalizeBrowserDefaultValues(values = {}) {
+function normalizeConfigExportValues(values = {}) {
   const normalized = {};
-  DEFAULT_FIELDS.forEach((field) => {
-    normalized[field.key] = hasOwn(values, field.key) ? values[field.key] : getEmptyDefaultValue(field);
+  CONFIG_EXPORT_FIELDS.forEach((field) => {
+    normalized[field.key] = hasOwn(values, field.key) ? values[field.key] : getEmptyConfigValue(field);
   });
   return normalized;
 }
 
-function readBrowserDefaults() {
-  let raw = null;
-
-  try {
-    raw = localStorage.getItem(DEFAULTS_STORAGE_KEY);
-  } catch (error) {
-    showToast(`Could not read browser defaults: ${error.message}`);
-    return null;
-  }
-
-  if (!raw) return null;
-
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && parsed.values ? parsed : null;
-  } catch {
-    localStorage.removeItem(DEFAULTS_STORAGE_KEY);
-    showToast("Saved defaults were invalid and have been cleared.");
-    return null;
-  }
-}
-
-function updateDefaultsMeta(defaults) {
-  renderDefaultActions(Boolean(defaults));
-  if (!elements.defaultsMeta) return;
-
-  if (!defaults) {
-    elements.defaultsMeta.textContent = "No browser defaults saved";
-    elements.defaultsMeta.classList.remove("active");
-    return;
-  }
-
-  const savedAt = defaults.savedAt ? ` at ${formatTime(defaults.savedAt)}` : "";
-  elements.defaultsMeta.textContent = defaults.cleared
-    ? `Browser defaults cleared${savedAt}`
-    : `Browser defaults saved${savedAt}`;
-  elements.defaultsMeta.classList.add("active");
-}
-
-function renderDefaultActions(hasDefaults) {
-  elements.applyDefaultsBtn.disabled = !hasDefaults;
-  elements.clearDefaultsBtn.disabled = false;
+function collectKnownConfigValues(values = {}) {
+  const known = {};
+  CONFIG_EXPORT_FIELDS.forEach((field) => {
+    if (hasOwn(values, field.key)) {
+      known[field.key] = values[field.key];
+    }
+  });
+  return known;
 }
 
 function hasOwn(object, key) {

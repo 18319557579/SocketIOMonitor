@@ -58,7 +58,7 @@ The page separates the workflow into `Socket Connection`, `Room Session`, and `M
 4. Use `Leave` to send `leaveRoom` and stop the room heartbeat without closing the socket.
 5. Use `Disconnect` to leave the room if needed and close the socket.
 
-Use the Defaults toolbar to manage browser defaults for every page parameter. `Save Defaults` stores the current connection, room, sender, danmu, and raw event fields immediately; empty fields are saved as empty defaults so previously saved values are cleared. Saved defaults are applied automatically the next time the page opens, and `Apply Defaults` reapplies them without a refresh. `Export Config` downloads the current form values as a JSON defaults file for another project or browser. `Import Config` reads that JSON file, saves it as the browser defaults, and applies it immediately. `Clear Defaults` saves an empty defaults set, so `Apply Defaults` can clear the current form and the next page load starts with empty fields.
+Use the config toolbar to move page parameters between browsers or projects. `Export Config` downloads the current connection, room, sender, danmu, and raw event fields as a JSON file. `Import Config` reads a JSON config file and applies it to the current form without changing browser defaults.
 
 It can also send text, send raw events, and monitor decoded `receiveRoomBroadcast` messages.
 
