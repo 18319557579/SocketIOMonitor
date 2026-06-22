@@ -53,6 +53,8 @@ const CONFIG_EXPORT_FIELDS = [
   { key: "rawPayload", control: () => elements.rawPayload, preserveWhitespace: true }
 ];
 
+const LAST_CONFIG_STORAGE_KEY = "socket-io-monitor:last-config:v1";
+
 let appState = {
   service: null,
   status: null,
@@ -125,6 +127,7 @@ async function refreshState() {
   if (!data.ok) throw new Error(data.error || "Failed to load state");
   appState = data.state;
   fillConfig(appState.config);
+  loadLastConfigFromBrowser();
   render();
 }
 
@@ -238,12 +241,16 @@ function collectSenderOptions() {
 
 function exportConfig() {
   const config = createConfigExport(collectConfigExportValues());
+  const saveError = saveLastConfigToBrowser(config);
 
   try {
     downloadJson(config, createConfigExportFilename(config));
-    showToast("Config exported from current form.");
+    showToast(saveError
+      ? `Config exported, but could not save for next open: ${saveError.message}`
+      : "Config exported and saved for next open.");
   } catch (error) {
-    showToast(`Could not export config: ${error.message}`);
+    const saveNote = saveError ? ` Also could not save for next open: ${saveError.message}` : "";
+    showToast(`Could not export config: ${error.message}.${saveNote}`);
   }
 }
 
@@ -254,7 +261,10 @@ async function importConfig(event) {
   try {
     const config = parseConfigImport(await file.text());
     applyConfigExportValues(config.values);
-    showToast("Config imported and applied.");
+    const saveError = saveLastConfigToBrowser(createConfigExport(collectConfigExportValues()));
+    showToast(saveError
+      ? `Config imported, but could not save for next open: ${saveError.message}`
+      : "Config imported and saved for next open.");
   } catch (error) {
     showToast(`Could not import config: ${error.message}`);
   } finally {
@@ -268,6 +278,44 @@ function createConfigExport(values) {
     exportedAt: new Date().toISOString(),
     config: normalizeConfigExportValues(values)
   };
+}
+
+function loadLastConfigFromBrowser() {
+  let text = "";
+
+  try {
+    text = window.localStorage.getItem(LAST_CONFIG_STORAGE_KEY) || "";
+  } catch (error) {
+    showToast(`Could not read saved config: ${error.message}`);
+    return;
+  }
+
+  if (!text) return;
+
+  try {
+    const config = parseConfigImport(text);
+    applyConfigExportValues(config.values);
+  } catch (error) {
+    removeLastConfigFromBrowser();
+    showToast(`Saved config was invalid and has been reset: ${error.message}`);
+  }
+}
+
+function saveLastConfigToBrowser(config) {
+  try {
+    window.localStorage.setItem(LAST_CONFIG_STORAGE_KEY, `${JSON.stringify(config, null, 2)}\n`);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+function removeLastConfigFromBrowser() {
+  try {
+    window.localStorage.removeItem(LAST_CONFIG_STORAGE_KEY);
+  } catch {
+    // Ignore cleanup failures; loading has already fallen back to the server defaults.
+  }
 }
 
 function parseConfigImport(text) {

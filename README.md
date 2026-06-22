@@ -62,7 +62,7 @@ The page separates the workflow into `Socket Connection`, `Room Session`, and `M
 4. Use `Leave` to send `leaveRoom` and stop the room heartbeat without closing the socket.
 5. Use `Disconnect` to leave the room if needed and close the socket.
 
-Use the config toolbar to move page parameters between browsers or projects. `Export Config` downloads the current connection, room, sender, danmu, and raw event fields as a JSON file. `Import Config` reads a JSON config file and applies it to the current form without changing browser defaults.
+Use the config toolbar to move page parameters between browsers or projects. `Export Config` downloads the current connection, room, sender, danmu, and raw event fields as a JSON file. Successful `Import Config` actions and `Export Config` clicks also save that JSON as the next default for this browser. When the page is opened again, the monitor first loads the server defaults and then applies the last saved browser config. The saved config is stored in the current browser only and is not shared with other browsers.
 
 It can also send text, send raw events, and monitor decoded `receiveRoomBroadcast` messages.
 
