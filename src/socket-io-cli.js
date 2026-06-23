@@ -15,6 +15,9 @@ const EVENTS = {
 
 const env = process.env;
 
+const DEFAULT_PLATFORM = "web";
+const DEFAULT_NICK = "Socket.IO Monitor";
+
 const config = {
   baseUrl: requireEnv("SOCKET_BASE_URL"),
   namespace: requireEnv("SOCKET_NAMESPACE"),
@@ -23,9 +26,9 @@ const config = {
   token: requireEnv("TOKEN"),
   roomUid: requireNumberEnv("ROOM_UID"),
   version: env.VERSION || "1.3.4",
-  platform: env.PLATFORM || "android",
+  platform: env.PLATFORM || DEFAULT_PLATFORM,
   reconnection: env.RECONNECTION || "0",
-  nick: env.NICK || "Socket Tester",
+  nick: env.NICK || DEFAULT_NICK,
   avatar: env.AVATAR || "",
   heartbeatIntervalMs: numberFromEnv("HEARTBEAT_INTERVAL_MS", 60000),
   sendOnConnect: env.SEND_ON_CONNECT || "",

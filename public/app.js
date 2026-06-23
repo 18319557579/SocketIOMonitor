@@ -54,6 +54,8 @@ const CONFIG_EXPORT_FIELDS = [
 ];
 
 const LAST_CONFIG_STORAGE_KEY = "socket-io-monitor:last-config:v1";
+const DEFAULT_PLATFORM = "web";
+const DEFAULT_NICK = "Socket.IO Monitor";
 
 let appState = {
   service: null,
@@ -455,14 +457,14 @@ function fillConfig(config) {
   configForm.uid.value = config.uid || "";
   configForm.token.value = config.token || "";
   configForm.version.value = config.version || "1.3.4";
-  configForm.platform.value = config.platform || "android";
+  configForm.platform.value = config.platform || DEFAULT_PLATFORM;
   configForm.logRawEvents.checked = Boolean(config.logRawEvents);
 
   roomForm.roomUid.value = config.roomUid || "";
   roomForm.reconnection.value = String(config.reconnection ?? "0");
   roomForm.heartbeatIntervalMs.value = config.heartbeatIntervalMs || 60000;
 
-  senderForm.nick.value = config.nick || "Socket Tester";
+  senderForm.nick.value = config.nick || DEFAULT_NICK;
   senderForm.avatar.value = config.avatar || "";
 }
 

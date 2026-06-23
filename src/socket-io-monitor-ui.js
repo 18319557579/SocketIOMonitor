@@ -24,6 +24,8 @@ const env = process.env;
 const port = numberFromEnv("UI_PORT", 8787);
 const maxItems = 600;
 const serviceStartedAt = new Date();
+const DEFAULT_PLATFORM = "web";
+const DEFAULT_NICK = "Socket.IO Monitor";
 
 let currentConfig = configFromEnv();
 let socket = null;
@@ -333,7 +335,7 @@ function sendText(text, isShowDanMu, sender = {}) {
 
   currentConfig = {
     ...currentConfig,
-    nick: stringValue(sender.nick, currentConfig.nick || "Socket Tester"),
+    nick: stringValue(sender.nick, currentConfig.nick || DEFAULT_NICK),
     avatar: stringValue(sender.avatar, currentConfig.avatar || "")
   };
 
@@ -558,9 +560,9 @@ function configFromEnv() {
     token: env.TOKEN || "",
     roomUid: numberValue(env.ROOM_UID, 0),
     version: env.VERSION || "1.3.4",
-    platform: env.PLATFORM || "android",
+    platform: env.PLATFORM || DEFAULT_PLATFORM,
     reconnection: env.RECONNECTION || "0",
-    nick: env.NICK || "Socket Tester",
+    nick: env.NICK || DEFAULT_NICK,
     avatar: env.AVATAR || "",
     heartbeatIntervalMs: numberFromEnv("HEARTBEAT_INTERVAL_MS", 60000),
     sendOnConnect: env.SEND_ON_CONNECT || "",
@@ -573,7 +575,7 @@ function updateRoomOptions(input) {
     ...currentConfig,
     roomUid: numberValue(input.roomUid, currentConfig.roomUid),
     reconnection: stringValue(input.reconnection, currentConfig.reconnection || "0"),
-    nick: stringValue(input.nick, currentConfig.nick || "Socket Tester"),
+    nick: stringValue(input.nick, currentConfig.nick || DEFAULT_NICK),
     avatar: stringValue(input.avatar, currentConfig.avatar || ""),
     heartbeatIntervalMs: numberValue(input.heartbeatIntervalMs, currentConfig.heartbeatIntervalMs || 60000)
   };
@@ -595,13 +597,13 @@ function mergeConfig(base, input) {
     token: stringInputValue(input, "token", base.token),
     roomUid: numberValue(input.roomUid, base.roomUid),
     version: stringInputValue(input, "version", base.version || "1.3.4"),
-    platform: stringInputValue(input, "platform", base.platform || "android"),
+    platform: stringInputValue(input, "platform", base.platform || DEFAULT_PLATFORM),
     reconnection: stringInputValue(input, "reconnection", base.reconnection || "0"),
-    nick: stringInputValue(input, "nick", base.nick || "Socket Tester"),
+    nick: stringInputValue(input, "nick", base.nick || DEFAULT_NICK),
     avatar: stringInputValue(input, "avatar", base.avatar || ""),
     heartbeatIntervalMs: numberValue(input.heartbeatIntervalMs, base.heartbeatIntervalMs || 60000),
     sendOnConnect: stringInputValue(input, "sendOnConnect", base.sendOnConnect || ""),
-    logRawEvents: Boolean(input.logRawEvents)
+    logRawEvents: hasOwn(input, "logRawEvents") ? Boolean(input.logRawEvents) : Boolean(base.logRawEvents)
   };
 }
 
