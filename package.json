@@ -4,14 +4,30 @@
   "private": true,
   "description": "Generic web monitor and CLI for Socket.IO room-style connections.",
   "type": "module",
+  "bin": "src/socket-io-monitor-ui.js",
   "scripts": {
     "start": "node src/socket-io-cli.js",
     "ui": "node src/socket-io-monitor-ui.js",
-    "check": "node --check src/socket-io-cli.js && node --check src/socket-io-monitor-ui.js && node --check public/app.js"
+    "check": "node --check src/runtime-env.js && node --check src/socket-io-cli.js && node --check src/socket-io-monitor-ui.js && node --check public/app.js",
+    "build:win": "pkg . --no-bytecode --public --targets node20-win-x64 --output dist/SocketIOMonitor.exe",
+    "release:win": "npm run check && npm run build:win"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
     "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "6.14.2"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ]
+  },
+  "overrides": {
+    "@yao-pkg/pkg": {
+      "into-stream": "6.0.0"
+    }
   },
   "engines": {
     "node": ">=18"

@@ -1,6 +1,6 @@
-import "dotenv/config";
 import readline from "node:readline";
 import { io } from "socket.io-client";
+import { loadRuntimeEnv } from "./runtime-env.js";
 
 const EVENTS = {
   joinRoom: "joinRoom",
@@ -12,6 +12,8 @@ const EVENTS = {
   userLeaveRoom: "userLeaveRoom",
   inputText: "EVENT_INPUT_TEXT"
 };
+
+loadRuntimeEnv();
 
 const env = process.env;
 

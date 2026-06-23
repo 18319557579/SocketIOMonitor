@@ -2,7 +2,7 @@
 
 Socket.IO Monitor is a standalone local web monitor and optional CLI for testing Socket.IO room-style connections.
 
-All runtime connection details come from `.env`, the web form, or imported config files.
+All runtime connection details come from `.env`, the web form, environment variables, or imported config files.
 
 ## Protocol Shape
 
@@ -15,7 +15,59 @@ The default profile sends one JSON string argument per event:
 - room events: `joinRoom`, `leaveRoom`, `userInRoomReport`, `sendRoomBroadcast`
 - broadcast listener: `receiveRoomBroadcast`
 
-## Setup
+## Use The Windows EXE
+
+For non-developer Windows users, share a release folder that contains:
+
+```text
+SocketIOMonitor.exe
+.env.example
+README.md
+```
+
+The user can double-click `SocketIOMonitor.exe`. It starts the local monitor service and opens the browser automatically:
+
+```text
+http://127.0.0.1:8787
+```
+
+If the same monitor is already running on that host and port, opening the EXE again reopens the existing page instead of starting a second copy. If another app is using the port, stop that app or change `UI_PORT`.
+
+To prefill defaults, copy `.env.example` to `.env` in the same folder as the EXE and edit it:
+
+```dotenv
+SOCKET_BASE_URL=wss://example.com
+SOCKET_NAMESPACE=/example-namespace
+UID=123456
+TOKEN=replace_with_test_token
+ROOM_UID=987654
+VERSION=1.3.4
+PLATFORM=web
+UI_HOST=127.0.0.1
+UI_PORT=8787
+```
+
+To use an env file in another location, set `SOCKET_IO_MONITOR_ENV` before launching the EXE:
+
+```powershell
+$env:SOCKET_IO_MONITOR_ENV = "C:\path\to\socket-monitor.env"
+.\SocketIOMonitor.exe
+```
+
+`TOKEN` values are also included when using `Export Config` and are saved in the current browser for the next open. Do not share real `.env` files or exported config files with other people.
+
+## Build The Windows EXE
+
+The Windows release build uses `@yao-pkg/pkg` and outputs `dist/SocketIOMonitor.exe`:
+
+```powershell
+npm install
+npm run release:win
+```
+
+The built EXE includes the web assets from `public/`, so users do not need Node.js or `node_modules`.
+
+## Developer Setup
 
 ```powershell
 npm install
@@ -36,14 +88,14 @@ PLATFORM=web
 
 Keep real `TOKEN` values private. The `.env` file is ignored by git.
 
-## Run The Web Monitor
+## Run The Web Monitor From Source
 
 Recommended on Windows: double-click `start-ui.vbs`.
 
 The script starts the local monitor service and opens:
 
 ```text
-http://localhost:8787
+http://127.0.0.1:8787
 ```
 
 If dependencies are missing, it runs `npm install` first. The service runs in the background with no persistent command window. Use the `Stop Monitor` button in the web page when you want to stop the local service.

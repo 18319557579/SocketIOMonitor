@@ -506,6 +506,7 @@ function renderServiceStatus() {
       service.url || ""
     ].filter(Boolean).join(" | ") || "Service status unavailable";
   }
+  elements.serviceMeta.title = elements.serviceMeta.textContent;
 
   elements.stopMonitorBtn.disabled = stopping || service.running === false;
 }

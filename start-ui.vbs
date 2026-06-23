@@ -1,6 +1,6 @@
 Option Explicit
 
-Dim shell, fso, scriptDir, logPath, errPath, port, url
+Dim shell, fso, scriptDir, logPath, errPath, host, port, url
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
@@ -9,8 +9,9 @@ If Right(scriptDir, 1) <> "\" Then scriptDir = scriptDir & "\"
 
 logPath = scriptDir & "ui-server.log"
 errPath = scriptDir & "ui-server.err.log"
+host = ReadEnvValue(scriptDir & ".env", "UI_HOST", shell.ExpandEnvironmentStrings("%UI_HOST%"), "127.0.0.1")
 port = ReadUiPort(scriptDir & ".env", shell.ExpandEnvironmentStrings("%UI_PORT%"))
-url = "http://localhost:" & port
+url = "http://" & HostForUrl(host) & ":" & port
 
 AppendLog "Launcher started. url=" & url
 
@@ -88,6 +89,40 @@ Function ReadUiPort(envPath, fallback)
 
   If Len(result) = 0 Or Not IsNumeric(result) Then result = "8787"
   ReadUiPort = result
+End Function
+
+Function ReadEnvValue(envPath, key, fallback, defaultValue)
+  Dim result, file, line, value, commentAt
+  result = Trim(fallback)
+  If result = "%" & key & "%" Then result = ""
+
+  If fso.FileExists(envPath) Then
+    Set file = fso.OpenTextFile(envPath, 1)
+    Do Until file.AtEndOfStream
+      line = Trim(file.ReadLine)
+      If Len(line) > 0 And Left(line, 1) <> "#" Then
+        If LCase(Left(line, Len(key) + 1)) = LCase(key & "=") Then
+          value = Trim(Mid(line, Len(key) + 2))
+          commentAt = InStr(value, "#")
+          If commentAt > 0 Then value = Trim(Left(value, commentAt - 1))
+          value = TrimOuterQuotes(value)
+          If Len(value) > 0 Then result = value
+        End If
+      End If
+    Loop
+    file.Close
+  End If
+
+  If Len(result) = 0 Then result = defaultValue
+  ReadEnvValue = result
+End Function
+
+Function HostForUrl(value)
+  Dim result
+  result = Trim(value)
+  If Len(result) = 0 Or result = "0.0.0.0" Or result = "::" Then result = "127.0.0.1"
+  If InStr(result, ":") > 0 And Left(result, 1) <> "[" Then result = "[" & result & "]"
+  HostForUrl = result
 End Function
 
 Function TrimOuterQuotes(value)

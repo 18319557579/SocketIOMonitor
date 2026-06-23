@@ -12,19 +12,12 @@
     <div class="topbar-main">
       <h1>Socket.IO Monitor</h1>
       <div class="meta" id="connectionMeta">Not connected</div>
-      <div class="service-status-group" aria-label="Local service status">
-        <span class="service-label">Local Service</span>
-        <span class="status-pill service-pill" id="servicePill">Service Starting</span>
-        <span class="service-meta" id="serviceMeta">pid -</span>
-        <button id="stopMonitorBtn" type="button" class="danger">Stop Monitor</button>
-      </div>
     </div>
-    <div class="status-strip">
-      <span class="status-pill" id="statusPill">Disconnected</span>
-      <span class="metric"><strong id="incomingCount">0</strong> in</span>
-      <span class="metric"><strong id="outgoingCount">0</strong> out</span>
-      <span class="metric"><strong id="broadcastCount">0</strong> broadcasts</span>
-      <span class="metric"><strong id="heartbeatCount">0</strong> heartbeats</span>
+    <div class="service-status-group" aria-label="Local service status">
+      <span class="service-label">Local Service</span>
+      <span class="status-pill service-pill" id="servicePill">Service Starting</span>
+      <span class="service-meta" id="serviceMeta">pid -</span>
+      <button id="stopMonitorBtn" type="button" class="danger">Stop Monitor</button>
     </div>
   </header>
 
@@ -33,6 +26,13 @@
       <button id="exportConfigBtn" type="button">Export Config</button>
       <button id="importConfigBtn" type="button">Import Config</button>
       <input id="importConfigFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="status-strip">
+      <span class="status-pill" id="statusPill">Disconnected</span>
+      <span class="metric"><strong id="incomingCount">0</strong> in</span>
+      <span class="metric"><strong id="outgoingCount">0</strong> out</span>
+      <span class="metric"><strong id="broadcastCount">0</strong> broadcasts</span>
+      <span class="metric"><strong id="heartbeatCount">0</strong> heartbeats</span>
     </div>
   </section>
 

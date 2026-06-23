@@ -1,10 +1,11 @@
-import "dotenv/config";
+import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
+import { loadRuntimeEnv } from "./runtime-env.js";
 
 const EVENTS = {
   joinRoom: "joinRoom",
@@ -17,11 +18,14 @@ const EVENTS = {
   inputText: "EVENT_INPUT_TEXT"
 };
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const publicDir = join(__dirname, "..", "public");
+const sourceDir = dirname(fileURLToPath(import.meta.url));
+const publicDir = join(sourceDir, "..", "public");
 const publicRoot = normalize(`${publicDir}${sep}`);
+const runtimeEnv = loadRuntimeEnv();
 const env = process.env;
 const port = numberFromEnv("UI_PORT", 8787);
+const host = stringFromEnv("UI_HOST", "127.0.0.1");
+const serviceUrl = buildLocalServiceUrl(host, port);
 const maxItems = 600;
 const serviceStartedAt = new Date();
 const DEFAULT_PLATFORM = "web";
@@ -43,8 +47,9 @@ const service = {
   stopping: false,
   startedAt: serviceStartedAt.toISOString(),
   pid: process.pid,
+  host,
   port,
-  url: `http://localhost:${port}`
+  url: serviceUrl
 };
 
 const status = {
@@ -68,7 +73,7 @@ const status = {
 
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const url = new URL(req.url, req.headers.host ? `http://${req.headers.host}` : serviceUrl);
 
     if (url.pathname === "/events") {
       handleSse(req, res);
@@ -87,13 +92,64 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
-  addLog("system", "UI server started", { url: `http://localhost:${port}` });
-  console.log(`Socket.IO Monitor: http://localhost:${port}`);
-});
-
 process.on("SIGINT", () => beginShutdown("SIGINT"));
 process.on("SIGTERM", () => beginShutdown("SIGTERM"));
+
+startServer().catch(handleStartupError);
+
+async function startServer() {
+  if (runtimeEnv.packaged && await isMonitorRunning(serviceUrl)) {
+    console.log(`Socket.IO Monitor is already running: ${serviceUrl}`);
+    openDefaultBrowser(serviceUrl);
+    return;
+  }
+
+  await listenServer();
+
+  addLog("system", "UI server started", {
+    url: serviceUrl,
+    host,
+    envFile: runtimeEnv.loadedPath || ""
+  });
+  console.log(`Socket.IO Monitor: ${serviceUrl}`);
+
+  if (runtimeEnv.packaged) {
+    openDefaultBrowser(serviceUrl);
+  }
+}
+
+function listenServer() {
+  return new Promise((resolve, reject) => {
+    const onError = (error) => {
+      server.off("listening", onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.off("error", onError);
+      resolve();
+    };
+
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(port, host);
+  });
+}
+
+async function handleStartupError(error) {
+  if (error?.code === "EADDRINUSE") {
+    if (runtimeEnv.packaged && await isMonitorRunning(serviceUrl)) {
+      console.log(`Socket.IO Monitor is already running: ${serviceUrl}`);
+      openDefaultBrowser(serviceUrl);
+      return;
+    }
+
+    console.error(`Port ${port} is already in use on ${host}. Stop that process or change UI_PORT.`);
+  } else {
+    console.error(`Socket.IO Monitor failed to start: ${error.message}`);
+  }
+
+  process.exit(1);
+}
 
 async function handleApi(req, res, path) {
   if (req.method === "GET" && path === "/api/state") {
@@ -522,6 +578,65 @@ function writeJson(res, statusCode, body) {
   res.end(JSON.stringify(body));
 }
 
+async function isMonitorRunning(targetUrl) {
+  const body = await getUrlText(new URL("/api/state", targetUrl).toString());
+  if (!body) return false;
+
+  try {
+    const data = JSON.parse(body);
+    return data?.ok === true && data?.state?.service?.name === "Socket.IO Monitor";
+  } catch {
+    return body.includes('"service"') && body.includes("Socket.IO Monitor");
+  }
+}
+
+function getUrlText(targetUrl, timeoutMs = 1000) {
+  return new Promise((resolve) => {
+    const request = http.get(targetUrl, (response) => {
+      if (response.statusCode !== 200) {
+        response.resume();
+        resolve("");
+        return;
+      }
+
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk) => {
+        body += chunk;
+        if (body.length > 1024 * 1024) {
+          request.destroy();
+          resolve("");
+        }
+      });
+      response.on("end", () => resolve(body));
+    });
+
+    request.setTimeout(timeoutMs, () => {
+      request.destroy();
+      resolve("");
+    });
+    request.on("error", () => resolve(""));
+  });
+}
+
+function openDefaultBrowser(targetUrl) {
+  const options = { detached: true, stdio: "ignore", windowsHide: true };
+  let child = null;
+
+  if (process.platform === "win32") {
+    child = spawn("cmd", ["/c", "start", "", targetUrl], options);
+  } else if (process.platform === "darwin") {
+    child = spawn("open", [targetUrl], options);
+  } else {
+    child = spawn("xdg-open", [targetUrl], options);
+  }
+
+  child.on("error", (error) => {
+    console.warn(`Could not open browser automatically: ${error.message}`);
+  });
+  child.unref();
+}
+
 function getState() {
   return {
     service: getServiceState(),
@@ -672,6 +787,12 @@ function numberFromEnv(name, fallback) {
   return numberValue(env[name], fallback);
 }
 
+function stringFromEnv(name, fallback) {
+  const value = env[name];
+  if (value == null || String(value).trim() === "") return fallback;
+  return String(value).trim();
+}
+
 function numberValue(value, fallback) {
   if (value == null || value === "") return fallback;
   const number = Number(value);
@@ -712,6 +833,28 @@ function contentType(filePath) {
     default:
       return "application/octet-stream";
   }
+}
+
+function buildLocalServiceUrl(bindHost, bindPort) {
+  return `http://${formatHostForUrl(localUrlHost(bindHost))}:${bindPort}`;
+}
+
+function localUrlHost(bindHost) {
+  const normalized = String(bindHost || "").trim().toLowerCase();
+  if (!normalized || normalized === "0.0.0.0" || normalized === "::") {
+    return "127.0.0.1";
+  }
+
+  return bindHost;
+}
+
+function formatHostForUrl(value) {
+  const hostValue = String(value || "127.0.0.1").trim();
+  if (hostValue.includes(":") && !hostValue.startsWith("[")) {
+    return `[${hostValue}]`;
+  }
+
+  return hostValue;
 }
 
 function redactUrl(url) {
